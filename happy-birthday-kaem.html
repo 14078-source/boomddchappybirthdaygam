@@ -1,0 +1,189 @@
+<title>สุขสันต์วันเกิดแก้ม</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Press+Start+2P&display=swap">
+<style>
+/* layout: one game screen: stage, dialogue box, happiness bar, 4 commands. single black look on purpose */
+:root{color-scheme:dark;--bg:#000;--fg:#fff;--hi:#ffe14d;--pink:#ff7eb6;--mint:#6ff2c4;--th:'Chakra Petch',sans-serif;--px:'Press Start 2P',monospace}
+body{background:var(--bg);color:var(--fg);font-family:var(--th);font-size:18px;line-height:1.6;text-align:center}
+main{max-width:480px;margin:0 auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font:400 clamp(15px,4.6vw,20px)/1.8 var(--px);color:var(--hi)}
+h1 span{display:block;font:700 28px/1.4 var(--th);color:var(--fg)}
+button{font:700 17px var(--th);color:var(--fg);background:var(--bg);border:3px solid var(--fg);padding:10px 8px;cursor:pointer;min-width:0}
+button:hover,button:focus-visible,button[aria-pressed="true"]{color:var(--hi);border-color:var(--hi);outline:none}
+#stage{min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+svg{max-width:100%;shape-rendering:crispEdges;touch-action:manipulation}
+.tap{cursor:pointer}
+.tap:focus-visible{outline:3px solid var(--hi)}
+.bob{animation:bob 1s steps(2) infinite}
+@keyframes bob{50%{transform:translateY(5px)}}
+.shake{animation:shake .25s steps(4)}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#box{border:5px solid var(--fg);padding:12px 14px;min-height:104px;text-align:left;cursor:pointer;white-space:pre-line}
+.bar{display:flex;align-items:center;gap:10px;justify-content:center;font-weight:700}
+.track{width:140px;height:18px;background:#444}
+#fill{height:100%;width:0;background:var(--hi)}
+#act{display:grid;gap:10px;min-height:52px}
+.gifts{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.gifts button{height:76px;padding:4px;font-size:30px}
+.gifts button.open{font-size:13px;line-height:1.3;color:var(--mint);border-style:dashed}
+.px{position:fixed;width:8px;height:8px;pointer-events:none;animation:fall 2.4s linear forwards}
+@keyframes fall{to{transform:translateY(110vh)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.px{display:none}}
+</style>
+
+<main>
+<header>
+  <h1>HAPPY BIRTHDAY<span>แก้ม</span></h1>
+</header>
+<div id="stage"></div>
+<div id="box" aria-live="polite" tabindex="0" role="button"></div>
+<div id="act"></div>
+<div class="bar"><span>ของสำหรับงาน</span><div class="track"><div id="fill"></div></div><span id="pct">0/4</span></div>
+<button id="music">♪ เปิดเพลง</button>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),box=$('#box');
+/* sound */
+let ac;
+function tone(f,t,d,vol=.05){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);}
+function blip(f,d=.08){if(ac)tone(f,ac.currentTime,d);}
+function wake(){try{ac=ac||new AudioContext();ac.resume();}catch(e){}}
+addEventListener('pointerdown',wake);addEventListener('keydown',wake);
+let playing=false;
+$('#music').onclick=()=>{
+  wake();if(!ac||playing)return;
+  const n={g:392,a:440,b:494,C:523,D:587,E:659,F:698,G:784};
+  let t=ac.currentTime+.05;
+  for(const s of "g.75 g.25 a1 g1 C1 b2 g.75 g.25 a1 g1 D1 C2 g.75 g.25 G1 E1 C1 b1 a2 F.75 F.25 E1 C1 D1 C2".split(' ')){const d=parseFloat(s.slice(1))*.46;tone(n[s[0]],t,d);t+=d;}
+  playing=true;$('#music').textContent='♪ กำลังเล่น';
+  setTimeout(()=>{playing=false;$('#music').textContent='♪ เล่นอีกรอบ';},(t-ac.currentTime)*1000);
+};
+/* dialogue: tap once to finish the line, tap again to continue */
+const act=$('#act');
+let timer,full='',typing=false,next=null;
+function type(text){
+  clearInterval(timer);full=text;typing=true;box.textContent='';let i=0;
+  timer=setInterval(()=>{box.textContent=full.slice(0,++i);if(i%3===0)blip(620,.03);if(i>=full.length){clearInterval(timer);typing=false;}},30);
+}
+function talk(lines,then){
+  let i=0;act.innerHTML='';
+  const step=()=>{
+    type(lines[i++]);
+    if(i<lines.length)next=step;else{next=null;then&&then();return;}
+    act.innerHTML='';button('ต่อไป ▶',step);
+  };
+  step();
+}
+function advance(){if(typing){clearInterval(timer);box.textContent=full;typing=false;}else if(next)next();}
+box.onclick=advance;
+box.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();advance();}};
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;act.append(b);return b;}
+function choose(list){next=null;act.innerHTML='';list.forEach(([l,f])=>button(l,f));}
+function got(n){$('#fill').style.width=n*25+'%';$('#pct').textContent=n+'/4';confetti();}
+function confetti(){
+  for(let i=0;i<50;i++){
+    const p=document.createElement('i');p.className='px';
+    p.style.cssText=`left:${Math.random()*98}%;top:-10px;background:${['#ff7eb6','#ffe14d','#6ff2c4','#fff'][i%4]};animation-delay:${Math.random()*.8}s`;
+    document.body.append(p);setTimeout(()=>p.remove(),3400);
+  }
+}
+/* pixel art */
+const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+function tappable(el,fn){el.onclick=fn;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}};}
+
+function show(html){stage.innerHTML=html;}
+const svg=(vb,w,inner,cls='bob')=>`<svg class="${cls}" viewBox="${vb}" width="${w}">${inner}</svg>`;
+const cheek=(x,l)=>`<g class="tap cheek" tabindex="0" role="button" aria-label="${l}">${R(x,70,22,14,'#ff7eb6')}</g>`;
+const girl=()=>R(30,10,60,10,'#fff')+R(20,20,80,10,'#fff')+R(10,30,100,70,'#fff')+R(20,100,80,10,'#fff')+R(84,8,10,10,'#ff7eb6')+R(94,2,10,10,'#ff7eb6')+R(94,14,10,10,'#ff7eb6')+R(36,48,8,16,'#000')+R(76,48,8,16,'#000')+R(48,82,6,6,'#000')+R(54,88,12,6,'#000')+R(66,82,6,6,'#000')+cheek(16,'จิ้มแก้มซ้าย')+cheek(82,'จิ้มแก้มขวา');
+const cat=()=>R(20,10,16,20,'#ffe14d')+R(84,10,16,20,'#ffe14d')+R(20,30,80,60,'#ffe14d')+R(38,48,8,10,'#000')+R(74,48,8,10,'#000')+R(54,62,12,6,'#ff7eb6')+R(46,72,8,6,'#000')+R(66,72,8,6,'#000')+R(54,68,12,4,'#000')+R(4,60,16,4,'#fff')+R(100,60,16,4,'#fff')+R(32,90,20,12,'#ffe14d')+R(68,90,20,12,'#ffe14d');
+const mailbox=()=>R(20,20,80,50,'#6ff2c4')+R(30,12,60,8,'#6ff2c4')+R(34,36,52,6,'#000')+R(100,24,6,26,'#ff7eb6')+R(106,24,10,10,'#ff7eb6')+R(52,70,16,40,'#fff')+R(40,52,8,8,'#000')+R(72,52,8,8,'#000');
+function cakeArt(){
+  let s=R(10,116,140,6,'#fff')+R(24,70,112,46,'#ff7eb6')+R(24,70,112,12,'#fff')+R(58,92,8,8,'#000')+R(94,92,8,8,'#000')+R(72,102,16,5,'#000');
+  [40,60,80,100,120].forEach((x,i)=>{s+=`<g class="tap candle" tabindex="0" role="button" aria-label="เป่าเทียนเล่มที่ ${i+1}">${R(x-10,24,20,46,'transparent')}${R(x-3,48,6,22,'#6ff2c4')}<g class="flame">${R(x-3,32,6,6,'#ffe14d')}${R(x-6,38,12,8,'#ff9f1c')}</g></g>`;});
+  return svg('0 0 160 130',260,s,'');
+}
+
+/* chapter 0 */
+function intro(){
+  got0();show(svg('0 0 120 120',200,girl()));
+  talk(['* เช้าวันหนึ่ง แก้มตื่นขึ้นมา...','* วันนี้วันเกิดของแก้มนี่นา!','* แต่เอ๊ะ งานวันเกิดหายไปไหน\n* เค้กก็ไม่มี ของขวัญก็ไม่มี','* บนหมอนมีกระดาษเขียนว่า\n  "ตามหาของให้ครบ 4 อย่าง"'],
+    ()=>choose([['ออกเดินทาง!',chapter1],['ขอนอนต่ออีก 5 นาที',()=>talk(['* แก้มนอนต่อ...\n* ผ่านไป 5 นาที ก็ยังเป็นวันเกิดอยู่','* ไปกันเถอะ!'],()=>choose([['ออกเดินทาง!',chapter1]]))]]));
+}
+function got0(){$('#fill').style.width='0';$('#pct').textContent='0/4';}
+
+/* chapter 1: cat */
+function chapter1(){
+  show(svg('0 0 120 110',200,cat()));
+  talk(['* บทที่ 1: แมวเฝ้าประตู','* โมจิ: เมี้ยว หยุดก่อน!','* โมจิ: ข้าถือบัตรเชิญอยู่\n  แต่จะให้เฉพาะแก้มตัวจริง','* โมจิ: แก้มตัวจริงต้องแก้มนุ่ม\n  ขอพิสูจน์หน่อย'],()=>{
+    show(svg('0 0 120 120',220,girl()));
+    type('* แตะแก้มสีชมพู 5 ที');act.innerHTML='';
+    let n=0;const lines=['* อุ๊ย!','* นุ่มมาก','* เขินแล้วนะ','* แก้มจะช้ำแล้ว'];
+    stage.querySelectorAll('.cheek').forEach(c=>tappable(c,()=>{
+      if(n>=5)return;
+      n++;blip(200+n*90,.15);
+      const e=stage.firstChild;e.classList.remove('shake');void e.getBoundingClientRect();e.classList.add('shake');
+      if(n<5)return type(lines[n-1]+' ('+n+'/5)');
+      show(svg('0 0 120 110',200,cat()));got(1);
+      talk(['* โมจิ: นุ่มขนาดนี้ ตัวจริงแน่นอน!','* ได้รับ "บัตรเชิญ"'],()=>choose([['ไปต่อ ▶',chapter2]]));
+    }));
+  });
+}
+
+/* chapter 2: sleepy cake */
+function chapter2(){
+  show(cakeArt());
+  talk(['* บทที่ 2: เค้กขี้กังวล','* เค้ก: ฮือ เทียนติดมาทั้งคืน\n  ร้อนหัวไปหมดแล้ว','* เค้ก: ช่วยเป่าให้หน่อย\n  อย่าลืมอธิษฐานด้วยนะ'],()=>{
+    type('* แตะเทียนให้ดับครบ 5 เล่ม');act.innerHTML='';
+    let left=5;
+    stage.querySelectorAll('.candle').forEach(c=>tappable(c,()=>{
+      const f=c.querySelector('.flame');if(!f||!left)return;
+      f.remove();left--;blip(150,.2);
+      if(left)return type('* ฟู่! เหลืออีก '+left+' เล่ม');
+      got(2);
+      talk(['* เค้ก: เย็นสบายจัง ขอบคุณนะ','* เค้ก: ฉันจะไปงานด้วย!\n* ได้รับ "เค้กวันเกิด"'],()=>choose([['ไปต่อ ▶',chapter3]]));
+    }));
+  });
+}
+
+/* chapter 3: gifts */
+function chapter3(){
+  show('<div class="gifts"></div>');
+  const names=['สุขภาพดี','เงินเข้ารัว ๆ','กินไม่อ้วน','หลับฝันดี','สมหวังทุกเรื่อง','ยิ้มเก่งตลอดไป'];
+  talk(['* บทที่ 3: ป่ากล่องของขวัญ','* กล่องทั้ง 6 ซ่อนคำอวยพรไว้\n* เปิดให้ครบเลย'],()=>{
+    act.innerHTML='';let n=0;
+    names.forEach((w,i)=>{
+      const b=document.createElement('button');b.textContent='?';b.setAttribute('aria-label','กล่องที่ '+(i+1));
+      b.onclick=()=>{
+        if(b.className)return;
+        b.className='open';b.textContent=w;b.removeAttribute('aria-label');n++;blip(880,.2);
+        if(n<6)return type('* แก้มได้รับ "'+w+'"');
+        got(3);
+        talk(['* แก้มได้รับ "'+w+'"\n* ได้พรครบแล้ว!'],()=>choose([['ไปต่อ ▶',chapter4]]));
+      };
+      stage.firstChild.append(b);
+    });
+  });
+}
+
+/* chapter 4: mailbox */
+function chapter4(){
+  show(svg('0 0 120 110',200,mailbox()));
+  talk(['* บทที่ 4: ตู้จดหมายขี้อาย','* ตู้จดหมาย: เอ่อ... มีคนฝากจดหมายไว้','* ตู้จดหมาย: แต่ตอบก่อนสิ\n  วันนี้ใครน่ารักที่สุด?'],quiz);
+}
+function quiz(){
+  const win=()=>{got(4);talk(['* ตู้จดหมาย: ถูกต้องที่สุด!','* ได้รับ "จดหมายจากเพื่อน"'],()=>choose([['ไปงานวันเกิด ▶',ending]]));};
+  choose([['แก้ม',win],['โมจิ',()=>talk(['* โมจิแอบดีใจ\n* แต่คำตอบยังไม่ถูกนะ'],quiz)]]);
+}
+
+/* ending */
+function ending(){
+  show(`<div style="display:flex;align-items:flex-end;justify-content:center;gap:8px">${svg('0 0 120 110',90,cat())}${svg('0 0 120 120',150,girl())}${svg('0 0 120 110',90,mailbox())}</div>`+cakeArt().replace('width="260"','width="170"'));
+  confetti();
+  talk(['* ทุกคน: เซอร์ไพรส์!!!','* โมจิ: งานไม่ได้หายหรอก\n  พวกเราแค่อยากให้แก้มได้ผจญภัย','* แก้มเปิดจดหมายอ่าน...','* ถึงแก้ม\n  สุขสันต์วันเกิดนะ ขอให้ปีนี้ใจดีกับแก้มมาก ๆ เหนื่อยก็ได้พัก อยากได้อะไรก็ขอให้สมหวัง','* ขอบคุณที่เป็นเพื่อนกันนะ\n  จากเพื่อนของแก้มเอง','* จบบริบูรณ์\n* สุขสันต์วันเกิดนะแก้ม ♥'],()=>{
+    confetti();choose([['เล่นอีกรอบ',intro]]);
+  });
+}
+intro();
+</script>
